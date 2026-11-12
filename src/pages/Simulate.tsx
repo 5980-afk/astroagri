@@ -7,8 +7,10 @@ import type { PlanCode } from '../data/types'
 import { getSimulation } from '../lib/api'
 import { useAsync } from '../lib/useAsync'
 import { useApp } from '../state/AppState'
+import { useSettings } from '../state/Settings'
 
-const yearLabels = (n: number) => ['ตอนนี้', ...Array.from({ length: n }, (_, i) => `ปี${i + 1}`)]
+type T = ReturnType<typeof useSettings>['t']
+const yearLabels = (n: number, t: T) => [t('sim.now'), ...Array.from({ length: n }, (_, i) => t('sim.year', { n: i + 1 }))]
 
 /** Fit series to `n` years: trim, or extend with a damped trend */
 function fitYears(values: number[], n: number, cap: number) {
@@ -23,23 +25,25 @@ function fitYears(values: number[], n: number, cap: number) {
 const PLANS: PlanCode[] = ['A', 'B', 'C']
 
 function Legend() {
+  const { t } = useSettings()
   return (
     <div className="mt-1 flex gap-4 text-[10.5px] text-muted">
-      <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-brand" />ตามแผน</span>
-      <span className="flex items-center gap-1.5"><span className="h-0 w-4 border-t-2 border-dashed border-faint" />ปลูกซ้ำ</span>
+      <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-brand" />{t('sim.legendPlan')}</span>
+      <span className="flex items-center gap-1.5"><span className="h-0 w-4 border-t-2 border-dashed border-faint" />{t('sim.legendMono')}</span>
     </div>
   )
 }
 
 export default function SimulatePage() {
   const { activePlan } = useApp()
+  const { t, td } = useSettings()
   const [plan, setPlan] = useState<PlanCode>(activePlan)
   const [years, setYears] = useState<3 | 5>(3)
   const { data, loading } = useAsync(() => getSimulation(plan), [plan])
 
   return (
     <motion.div variants={stagger} initial="hidden" animate="show" className="pb-6">
-      <Header title="จำลองผลลัพธ์" subtitle="ปลูกซ้ำ vs ตามแผน (ข้อมูลตัวอย่าง)" />
+      <Header title={t('sim.title')} subtitle={t('sim.subtitle')} />
 
       <div className="mb-3 flex items-center justify-between px-4">
         <div className="flex gap-2">
@@ -55,7 +59,7 @@ export default function SimulatePage() {
                 {active && (
                   <motion.span layoutId="sim-plan" className="absolute inset-0 rounded-full bg-brand-soft" transition={{ type: 'spring', stiffness: 400, damping: 30 }} />
                 )}
-                <span className="relative">{active ? `แผน ${p}` : p}</span>
+                <span className="relative">{active ? t('sim.plan', { c: p }) : p}</span>
               </motion.button>
             )
           })}
@@ -64,10 +68,10 @@ export default function SimulatePage() {
           whileTap={{ scale: 0.9 }}
           onClick={() => setYears((y) => (y === 3 ? 5 : 3))}
           className="h-9 rounded-full border border-brand-2/30 bg-brand-soft px-3.5 text-[13px] font-semibold text-brand"
-          aria-label="สลับช่วงเวลา"
+          aria-label={t('sim.toggleYears')}
         >
           <motion.span key={years} initial={{ rotateX: 90 }} animate={{ rotateX: 0 }} className="inline-block">
-            {years} ปี
+            {t('sim.years', { n: years })}
           </motion.span>
         </motion.button>
       </div>
@@ -80,14 +84,14 @@ export default function SimulatePage() {
         <motion.div key={`${plan}-${years}`} variants={stagger} initial="hidden" animate="show" className="space-y-3 px-4">
           <Card>
             <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-[15px] font-semibold">สุขภาพดิน</h2>
+              <h2 className="text-[15px] font-semibold">{t('sim.soilHealth')}</h2>
               <Badge>+{data.soilHealth.delta}</Badge>
             </div>
             <LineChart
               min={0}
               max={100}
               yTicks={[0, 25, 50, 75, 100]}
-              xLabels={yearLabels(years)}
+              xLabels={yearLabels(years, t)}
               dots
               series={[
                 { values: fitYears(data.soilHealth.mono, years, 100), color: '#a3aba6', dashed: true, width: 1.4 },
@@ -99,30 +103,30 @@ export default function SimulatePage() {
 
           <Card>
             <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-[15px] font-semibold">น้ำที่ประหยัดได้</h2>
+              <h2 className="text-[15px] font-semibold">{t('sim.water')}</h2>
               <Badge tone="blue">{data.waterDelta}%</Badge>
             </div>
             <BarChart
               max={2000}
               yTicks={[0, 500, 1000, 1500, 2000]}
-              data={data.water.map((w) => ({ label: w.crop, a: w.mono, b: w.plan }))}
+              data={data.water.map((w) => ({ label: td(w.crop), a: w.mono, b: w.plan }))}
             />
             <div className="mt-1 flex gap-4 text-[10.5px] text-muted">
-              <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-[#cfd8d3]" />ปลูกซ้ำ</span>
-              <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-brand-2" />ตามแผน (ลบ.ม./ไร่)</span>
+              <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-[#cfd8d3]" />{t('sim.legendMono')}</span>
+              <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-brand-2" />{t('sim.legendWater')}</span>
             </div>
           </Card>
 
           <Card>
             <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-[15px] font-semibold">ผลผลิตคาดการณ์</h2>
+              <h2 className="text-[15px] font-semibold">{t('sim.yield')}</h2>
               <Badge>+{data.yield.delta}%</Badge>
             </div>
             <LineChart
               min={0}
               max={1.2}
               yTicks={[0, 0.3, 0.6, 0.9, 1.2]}
-              xLabels={yearLabels(years)}
+              xLabels={yearLabels(years, t)}
               dots
               series={[
                 { values: fitYears(data.yield.mono, years, 1.2), color: '#a3aba6', dashed: true, width: 1.4 },

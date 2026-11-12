@@ -1,5 +1,7 @@
 export type PlanCode = 'A' | 'B' | 'C'
 
+export type LatLng = [number, number]
+
 export interface Plot {
   id: string
   name: string
@@ -10,6 +12,8 @@ export interface Plot {
   crops: string[]
   soilType: string
   goals: string[]
+  /** boundary vertices [lat, lng]; null when not drawn yet */
+  polygon: LatLng[] | null
 }
 
 export interface SatelliteSnapshot {

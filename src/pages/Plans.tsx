@@ -7,10 +7,15 @@ import type { PlanCode, RotationPlan } from '../data/types'
 import { getPlans } from '../lib/api'
 import { useAsync } from '../lib/useAsync'
 import { useApp } from '../state/AppState'
+import { useSettings } from '../state/Settings'
+import { MONTHS } from '../data/mock'
 
 function PlanCard({ plan, selected, top, onSelect }: {
   plan: RotationPlan; selected: boolean; top: boolean; onSelect: () => void
 }) {
+  const { t, td } = useSettings()
+  const period = (st: { start: number; length: number }) =>
+    `${td(MONTHS[st.start % 12])}–${td(MONTHS[(st.start + st.length - 1) % 12])}`
   return (
     <motion.button
       layout
@@ -35,13 +40,13 @@ function PlanCard({ plan, selected, top, onSelect }: {
       <motion.div layout="position" className="mb-2.5 flex items-center justify-between">
         {selected ? (
           <span className="flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold">
-            <Star size={11} fill="currentColor" /> {top ? 'แนะนำ' : 'เลือกแล้ว'} · {plan.code}
+            <Star size={11} fill="currentColor" /> {top ? t('plans.recommended') : t('plans.selected')} · {plan.code}
           </span>
         ) : (
-          <span className="text-[12px] font-medium text-muted">ทางเลือก {plan.code}</span>
+          <span className="text-[12px] font-medium text-muted">{t('plans.option', { c: plan.code })}</span>
         )}
         <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${selected ? 'bg-lime text-brand' : 'bg-brand-soft text-brand'}`}>
-          {selected ? `เหมาะสม ${plan.matchPct}%` : `${plan.matchPct}%`}
+          {selected ? t('plans.match', { p: plan.matchPct }) : `${plan.matchPct}%`}
         </span>
       </motion.div>
 
@@ -64,16 +69,16 @@ function PlanCard({ plan, selected, top, onSelect }: {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.1 + i * 0.12 }}
               >
-                <p className="text-[16px] font-bold">{s.crop}</p>
-                <p className="text-[11px] text-white/60">{s.period}</p>
+                <p className="text-[16px] font-bold">{td(s.crop)}</p>
+                <p className="text-[11px] text-white/60">{period(s)}</p>
               </motion.div>
             </Fragment>
           ))}
         </motion.div>
       ) : (
         <motion.div layout="position">
-          <p className="text-[15px] font-bold">{plan.steps.map((s) => s.crop).join(' → ')}</p>
-          <p className="mt-1 text-[12px] text-muted">{plan.tagline}</p>
+          <p className="text-[15px] font-bold">{plan.steps.map((s) => td(s.crop)).join(' → ')}</p>
+          <p className="mt-1 text-[12px] text-muted">{td(plan.tagline)}</p>
         </motion.div>
       )}
 
@@ -88,9 +93,9 @@ function PlanCard({ plan, selected, top, onSelect }: {
             style={{ backgroundColor: 'rgba(255,255,255,0.08)' }}
           >
             <p className="flex items-center gap-1 text-[12.5px] font-semibold text-lime">
-              <Sparkles size={13} /> ทำไมอันดับนี้
+              <Sparkles size={13} /> {t('plans.why')}
             </p>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-white/85">{plan.reason}</p>
+            <p className="mt-1 text-[12.5px] leading-relaxed text-white/85">{td(plan.reason)}</p>
           </motion.div>
         )}
       </AnimatePresence>
@@ -101,18 +106,19 @@ function PlanCard({ plan, selected, top, onSelect }: {
 export default function PlansPage() {
   const { data, loading } = useAsync(getPlans)
   const { activePlan, setActivePlan, showToast } = useApp()
+  const { t } = useSettings()
   const [selected, setSelected] = useState<PlanCode>(activePlan)
   const nav = useNavigate()
 
   const onAdd = () => {
     setActivePlan(selected)
-    showToast(`เพิ่มแผน ${selected} ลงปฏิทินแล้ว`)
+    showToast(t('plans.added', { c: selected }))
     setTimeout(() => nav('/calendar'), 500)
   }
 
   return (
     <motion.div variants={stagger} initial="hidden" animate="show" className="flex flex-1 flex-col">
-      <Header title="แผนพืชที่แนะนำ" subtitle="3 อันดับแรกสำหรับแปลงของคุณ" />
+      <Header title={t('plans.title')} subtitle={t('plans.subtitle')} />
       <div className="flex flex-1 flex-col gap-3 px-4">
         {loading || !data ? (
           <>
@@ -137,7 +143,7 @@ export default function PlansPage() {
                 exit={{ opacity: 0, y: -8 }}
                 className="inline-block"
               >
-                เพิ่มแผน {selected} ลงปฏิทิน
+                {t('plans.add', { c: selected })}
               </motion.span>
             </AnimatePresence>
           </PrimaryButton>

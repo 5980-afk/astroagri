@@ -1,7 +1,9 @@
 import { motion, type HTMLMotionProps } from 'framer-motion'
-import { Bell } from 'lucide-react'
+import { Bell, Settings2 } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useApp } from '../state/AppState'
+import { useSettings } from '../state/Settings'
 
 export const stagger = {
   hidden: {},
@@ -14,16 +16,27 @@ export const rise = {
 
 export function Header({ title, subtitle }: { title: string; subtitle: string }) {
   const { setNotifOpen } = useApp()
+  const { t } = useSettings()
+  const nav = useNavigate()
   return (
     <motion.header variants={rise} className="flex items-start justify-between gap-3 px-5 pt-6 pb-4">
-      <div>
+      <div className="min-w-0">
         <h1 className="text-[22px] font-bold leading-tight tracking-tight">{title}</h1>
         <p className="mt-0.5 text-[13px] text-muted">{subtitle}</p>
       </div>
+      <div className="flex shrink-0 gap-2">
+      <motion.button
+        whileTap={{ scale: 0.88, rotate: 45 }}
+        onClick={() => nav('/settings')}
+        aria-label={t('common.settings')}
+        className="grid size-10 place-items-center rounded-full border border-line bg-surface"
+      >
+        <Settings2 size={17} strokeWidth={2} />
+      </motion.button>
       <motion.button
         whileTap={{ scale: 0.88 }}
         onClick={() => setNotifOpen(true)}
-        aria-label="การแจ้งเตือน"
+        aria-label={t('common.notifications')}
         className="relative grid size-10 shrink-0 place-items-center rounded-full border border-line bg-surface"
       >
         <motion.span
@@ -35,6 +48,7 @@ export function Header({ title, subtitle }: { title: string; subtitle: string })
         </motion.span>
         <span className="absolute top-2 right-2.5 size-2 rounded-full bg-amber-ink ring-2 ring-surface" />
       </motion.button>
+      </div>
     </motion.header>
   )
 }

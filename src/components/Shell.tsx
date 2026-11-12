@@ -4,18 +4,24 @@ import { NavLink, useLocation } from 'react-router-dom'
 import { getNotifications } from '../lib/api'
 import { useAsync } from '../lib/useAsync'
 import { useApp } from '../state/AppState'
+import { useSettings } from '../state/Settings'
+import type { Key } from '../i18n/dict'
 import { Skeleton } from './ui'
 
-const TABS = [
-  { to: '/', label: 'ฟาร์ม', icon: Home },
-  { to: '/data', label: 'ข้อมูล', icon: Satellite },
-  { to: '/plans', label: 'แผนพืช', icon: ListFilter },
-  { to: '/simulate', label: 'จำลอง', icon: LineChart },
-  { to: '/calendar', label: 'ปฏิทิน', icon: CalendarDays },
+const TABS: { to: string; label: Key; icon: typeof Home }[] = [
+  { to: '/', label: 'nav.farm', icon: Home },
+  { to: '/data', label: 'nav.data', icon: Satellite },
+  { to: '/plans', label: 'nav.plans', icon: ListFilter },
+  { to: '/simulate', label: 'nav.simulate', icon: LineChart },
+  { to: '/calendar', label: 'nav.calendar', icon: CalendarDays },
 ]
+
+const TONE_SETTING = { warn: 'weather', info: 'satellite', ok: 'soil' } as const
 
 export function BottomNav() {
   const { pathname } = useLocation()
+  const { t } = useSettings()
+  if (pathname === '/map') return null
   return (
     <nav className="relative z-20 shrink-0 border-t border-line bg-surface/95 px-2 pt-2 pb-[max(env(safe-area-inset-bottom),14px)] backdrop-blur">
       <ul className="grid grid-cols-5">
@@ -39,7 +45,7 @@ export function BottomNav() {
                       transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                     />
                   )}
-                  <span className={`relative ${active ? 'font-semibold text-brand' : 'text-muted'}`}>{label}</span>
+                  <span className={`relative whitespace-nowrap ${active ? 'font-semibold text-brand' : 'text-muted'}`}>{t(label)}</span>
                 </span>
               </NavLink>
             </li>
@@ -58,7 +64,9 @@ const toneIcon = {
 
 export function NotificationSheet() {
   const { notifOpen, setNotifOpen } = useApp()
-  const { data, loading } = useAsync(getNotifications)
+  const { t, td, settings } = useSettings()
+  const { data: all, loading } = useAsync(getNotifications)
+  const data = all?.filter((n) => settings.notify[TONE_SETTING[n.tone]])
   return (
     <AnimatePresence>
       {notifOpen && (
@@ -72,7 +80,7 @@ export function NotificationSheet() {
           />
           <motion.div
             role="dialog"
-            aria-label="การแจ้งเตือน"
+            aria-label={t('common.notifications')}
             className="absolute inset-x-0 bottom-0 z-50 rounded-t-[28px] bg-surface px-5 pt-3 pb-8"
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
@@ -85,15 +93,17 @@ export function NotificationSheet() {
           >
             <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-line" />
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-lg font-bold">การแจ้งเตือน</h2>
-              <button onClick={() => setNotifOpen(false)} aria-label="ปิด" className="grid size-8 place-items-center rounded-full bg-bg">
+              <h2 className="text-lg font-bold">{t('common.notifications')}</h2>
+              <button onClick={() => setNotifOpen(false)} aria-label={t('common.close')} className="grid size-8 place-items-center rounded-full bg-bg">
                 <X size={16} />
               </button>
             </div>
             <ul className="space-y-2">
               {loading || !data
                 ? [0, 1, 2].map((i) => <Skeleton key={i} className="h-16" />)
-                : data.map((n, i) => (
+                : data.length === 0
+                  ? <p className="py-6 text-center text-[13px] text-muted">{t('common.noNotifications')}</p>
+                  : data.map((n, i) => (
                     <motion.li
                       key={n.id}
                       initial={{ opacity: 0, x: 20 }}
@@ -104,10 +114,10 @@ export function NotificationSheet() {
                       <span className="mt-0.5">{toneIcon[n.tone]}</span>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline justify-between gap-2">
-                          <p className="text-[14px] font-semibold">{n.title}</p>
-                          <span className="shrink-0 text-[11px] text-faint">{n.time}</span>
+                          <p className="text-[14px] font-semibold">{td(n.title)}</p>
+                          <span className="shrink-0 text-[11px] text-faint">{td(n.time)}</span>
                         </div>
-                        <p className="text-[12.5px] text-muted">{n.body}</p>
+                        <p className="text-[12.5px] text-muted">{td(n.body)}</p>
                       </div>
                     </motion.li>
                   ))}

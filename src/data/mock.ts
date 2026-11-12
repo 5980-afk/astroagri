@@ -17,6 +17,13 @@ export const mockPlot: Plot = {
   crops: ['ข้าวโพด'],
   soilType: 'ดินร่วน',
   goals: ['เพิ่มไนโตรเจน', 'ประหยัดน้ำ'],
+  polygon: [
+    [7.0091, 100.47398],
+    [7.00922, 100.47528],
+    [7.00848, 100.47548],
+    [7.008, 100.47475],
+    [7.0083, 100.474],
+  ],
 }
 
 export const mockSatellite: SatelliteSnapshot = {

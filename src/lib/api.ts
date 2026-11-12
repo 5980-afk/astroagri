@@ -35,7 +35,7 @@ export function getPlot(): Promise<Plot> {
     return {
       id: data.id, name: data.name, farmName: data.farm_name, areaRai: Number(data.area_rai),
       lat: Number(data.lat), lng: Number(data.lng), crops: data.crops ?? [], soilType: data.soil_type ?? '',
-      goals: data.goals ?? [],
+      goals: data.goals ?? [], polygon: (data.polygon as Plot['polygon']) ?? null,
     } satisfies Plot
   }, mockPlot)
 }
@@ -44,7 +44,8 @@ export async function savePlot(plot: Plot): Promise<void> {
   if (!supabase) return delay(600)
   const row = {
     name: plot.name, farm_name: plot.farmName, area_rai: plot.areaRai, lat: plot.lat, lng: plot.lng,
-    crops: plot.crops, soil_type: plot.soilType, goals: plot.goals,
+    crops: plot.crops, soil_type: plot.soilType, goals: plot.goals, polygon: plot.polygon,
+    updated_at: new Date().toISOString(),
   }
   const { error } = plot.id === mockPlot.id
     ? await supabase.from('plots').insert(row)

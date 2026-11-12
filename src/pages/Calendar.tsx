@@ -6,6 +6,7 @@ import type { CalendarTask } from '../data/types'
 import { getTasks, getWeather, setTaskDone } from '../lib/api'
 import { useAsync } from '../lib/useAsync'
 import { useApp } from '../state/AppState'
+import { useSettings } from '../state/Settings'
 
 const BAR_COLORS = ['bg-[#d6e8c6]', 'bg-peach', 'bg-sky', 'bg-[#e7ebe8]']
 const weatherIcon = { sun: Sun, cloud: Cloud, rain: CloudRain }
@@ -60,6 +61,9 @@ function TaskRow({ task, index, onToggle }: { task: CalendarTask; index: number;
 
 export default function CalendarPage() {
   const { activePlan } = useApp()
+  const { t, td, fmtTemp, locale } = useSettings()
+  const ym = new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric' })
+  const range = `${ym.format(new Date(2026, 10, 1))} – ${ym.format(new Date(2027, 9, 1))}`
   const plan = mockPlans.find((p) => p.code === activePlan) ?? mockPlans[0]
   const tasks = useAsync(getTasks)
   const weather = useAsync(getWeather)
@@ -77,7 +81,7 @@ export default function CalendarPage() {
 
   return (
     <motion.div variants={stagger} initial="hidden" animate="show" className="pb-6">
-      <Header title="ปฏิทินงาน" subtitle={`แผน ${plan.code} · พ.ย. 2569 – ต.ค. 2570`} />
+      <Header title={t('cal.title')} subtitle={t('cal.subtitle', { c: plan.code, range })} />
       <div className="space-y-3 px-4">
         <motion.div
           variants={rise}
@@ -91,23 +95,23 @@ export default function CalendarPage() {
             <AlertTriangle size={17} />
           </motion.span>
           <div>
-            <p className="text-[14px] font-semibold">ฝนตกหนักใน 5 วัน</p>
-            <p className="text-[12.5px] text-muted">เหมาะกับการไถกลบพืชตระกูลถั่วทำปุ๋ยพืชสด</p>
+            <p className="text-[14px] font-semibold">{td('ฝนตกหนักใน 5 วัน')}</p>
+            <p className="text-[12.5px] text-muted">{td('เหมาะกับการไถกลบพืชตระกูลถั่วทำปุ๋ยพืชสด')}</p>
           </div>
         </motion.div>
 
         <Card>
-          <h2 className="mb-3 text-[15px] font-semibold">ไทม์ไลน์ {MONTHS[0]}–{MONTHS[11]}</h2>
+          <h2 className="mb-3 text-[15px] font-semibold">{t('cal.timeline', { a: td(MONTHS[0]), b: td(MONTHS[11]) })}</h2>
           <div className="mb-1 grid grid-cols-[70px_1fr] gap-2">
             <span />
             <div className="grid grid-cols-12 text-center text-[8.5px] text-faint">
-              {MONTHS.map((m) => <span key={m}>{m.replace('.', '').slice(0, 2)}</span>)}
+              {MONTHS.map((m) => <span key={m} className="truncate">{td(m).replace(/\./g, '').slice(0, 3)}</span>)}
             </div>
           </div>
           <ul className="space-y-2.5">
             {rows.map((s, i) => (
               <li key={s.crop} className="grid grid-cols-[70px_1fr] items-center gap-2">
-                <span className="text-[12.5px] font-medium">{s.crop}</span>
+                <span className="text-[12.5px] font-medium">{td(s.crop)}</span>
                 <div className="relative h-6 rounded-lg bg-bg">
                   {s.length > 0 && (
                     <motion.div
@@ -133,7 +137,7 @@ export default function CalendarPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.9 }}
               >
-                ▲ วันนี้
+                ▲ {t('cal.today')}
               </motion.span>
             </div>
           </div>
@@ -141,13 +145,12 @@ export default function CalendarPage() {
 
         <Card className="pb-1">
           <div className="mb-1 flex items-center justify-between">
-            <h2 className="text-[15px] font-semibold">งานที่ต้องทำ</h2>
+            <h2 className="text-[15px] font-semibold">{t('cal.todo')}</h2>
             {tasks.data && (
               <span className="text-[12px] text-muted">
                 <motion.span key={doneCount} initial={{ y: -6, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="inline-block font-semibold text-brand">
-                  {doneCount}
+                  {t('cal.done', { n: doneCount, total: tasks.data.length })}
                 </motion.span>
-                /{tasks.data.length} เสร็จแล้ว
               </span>
             )}
           </div>
@@ -155,12 +158,12 @@ export default function CalendarPage() {
             <div className="space-y-2 py-2"><Skeleton className="h-10" /><Skeleton className="h-10" /><Skeleton className="h-10" /></div>
           ) : (
             <ul>
-              {tasks.data.map((t, i) => (
+              {tasks.data.map((task, i) => (
                 <TaskRow
-                  key={t.id}
+                  key={task.id}
                   index={i}
-                  task={{ ...t, title: t.title.replace('{crop}', plan.steps[0].crop) }}
-                  onToggle={() => toggle(t.id)}
+                  task={{ ...task, title: td(task.title, { crop: td(plan.steps[0].crop) }), due: td(task.due) }}
+                  onToggle={() => toggle(task.id)}
                 />
               ))}
             </ul>
@@ -178,7 +181,7 @@ export default function CalendarPage() {
                 whileTap={{ scale: 0.94 }}
                 className={`flex flex-col items-center gap-1.5 rounded-2xl py-3 ${d.rainy ? 'bg-sky text-sky-ink' : 'bg-surface'}`}
               >
-                <span className="text-[11px]">{d.day}</span>
+                <span className="text-[11px]">{td(d.day)}</span>
                 {(() => {
                   const Icon = weatherIcon[d.icon]
                   return (
@@ -190,7 +193,7 @@ export default function CalendarPage() {
                     </motion.span>
                   )
                 })()}
-                <span className="text-[14px] font-bold">{d.temp}°</span>
+                <span className="text-[14px] font-bold">{Math.round(fmtTemp(d.temp).value)}°</span>
               </motion.div>
             ) : (
               <Skeleton key={i} className="h-[84px] rounded-2xl" />

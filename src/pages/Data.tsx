@@ -8,6 +8,7 @@ import { Badge, Card, Header, Skeleton, rise, stagger } from '../components/ui'
 import { mockPlot } from '../data/mock'
 import { getSatellite } from '../lib/api'
 import { useAsync } from '../lib/useAsync'
+import { useSettings } from '../state/Settings'
 
 function Stat({ icon, bg, value, decimals = 0, unit, label }: {
   icon: ReactNode; bg: string; value: number; decimals?: number; unit: string; label: string
@@ -26,11 +27,14 @@ function Stat({ icon, bg, value, decimals = 0, unit, label }: {
 
 export default function DataPage() {
   const { data, loading } = useAsync(getSatellite)
+  const { t, td, fmtTemp, fmtRain, rain: rainUnit } = useSettings()
+  const rain = data ? fmtRain(data.rainForecastMm) : null
+  const temp = data ? fmtTemp(data.surfaceTempC) : null
 
   return (
     <motion.div variants={stagger} initial="hidden" animate="show" className="pb-6">
-      <Header title="ข้อมูลดาวเทียมและดิน" subtitle={`${mockPlot.name} · ${mockPlot.farmName}`} />
-      {loading || !data ? (
+      <Header title={t('data.title')} subtitle={`${td(mockPlot.name)} · ${td(mockPlot.farmName)}`} />
+      {loading || !data || !rain || !temp ? (
         <div className="space-y-3 px-4">
           <div className="grid grid-cols-3 gap-2"><Skeleton className="h-28" /><Skeleton className="h-28" /><Skeleton className="h-28" /></div>
           <Skeleton className="h-48" />
@@ -39,23 +43,23 @@ export default function DataPage() {
       ) : (
         <motion.div variants={stagger} initial="hidden" animate="show" className="space-y-3 px-4">
           <div className="grid grid-cols-3 gap-2">
-            <Stat icon={<CloudRain size={15} className="text-sky-ink" />} bg="bg-sky" value={data.rainForecastMm} unit="มม." label="ฝนคาดการณ์" />
-            <Stat icon={<Droplet size={15} className="text-brand-2" />} bg="bg-brand-tint" value={data.soilMoisturePct} unit="%" label="ความชื้นดิน" />
-            <Stat icon={<Thermometer size={15} className="text-amber-ink" />} bg="bg-amber" value={data.surfaceTempC} decimals={1} unit="°C" label="อุณหภูมิผิวดิน" />
+            <Stat icon={<CloudRain size={15} className="text-sky-ink" />} bg="bg-sky" value={rain.value} decimals={rainUnit === 'in' ? 2 : 0} unit={rain.unit} label={t('data.rain')} />
+            <Stat icon={<Droplet size={15} className="text-brand-2" />} bg="bg-brand-tint" value={data.soilMoisturePct} unit="%" label={t('data.moisture')} />
+            <Stat icon={<Thermometer size={15} className="text-amber-ink" />} bg="bg-amber" value={temp.value} decimals={1} unit={temp.unit} label={t('data.surfaceTemp')} />
           </div>
 
           <Card>
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-[15px] font-semibold">สุขภาพดิน</h2>
+              <h2 className="text-[15px] font-semibold">{t('data.soilHealth')}</h2>
               <Badge>+{data.soil.delta}</Badge>
             </div>
             <div className="flex items-center gap-4">
               <Gauge value={data.soil.score} />
               <ul className="flex-1 space-y-3 text-[12.5px]">
                 {([
-                  ['ไนโตรเจน (N)', data.soil.n],
-                  ['ฟอสฟอรัส (P)', data.soil.p],
-                  ['โพแทสเซียม (K)', data.soil.k],
+                  [t('data.n'), data.soil.n],
+                  [t('data.p'), data.soil.p],
+                  [t('data.k'), data.soil.k],
                 ] as const).map(([label, v], i) => (
                   <li key={label} className="flex items-center gap-2">
                     <span className="flex-1">{label}</span>
@@ -65,20 +69,20 @@ export default function DataPage() {
                 ))}
               </ul>
             </div>
-            <p className="mt-3 text-[12px] text-muted">pH {data.soil.ph} · อินทรียวัตถุ {data.soil.organicPct}%</p>
+            <p className="mt-3 text-[12px] text-muted">{t('data.phOm', { ph: data.soil.ph, om: data.soil.organicPct })}</p>
           </Card>
 
           <Card>
             <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-[15px] font-semibold">ความชื้นดิน 30 วัน</h2>
-              <Badge tone="blue">เฉลี่ย {Math.round(data.moisture30d.reduce((a, b) => a + b, 0) / data.moisture30d.length)}%</Badge>
+              <h2 className="text-[15px] font-semibold">{t('data.moisture30')}</h2>
+              <Badge tone="blue">{t('data.avg', { v: Math.round(data.moisture30d.reduce((a, b) => a + b, 0) / data.moisture30d.length) })}</Badge>
             </div>
             <LineChart
               min={0}
               max={40}
               yTicks={[0, 10, 20, 30, 40]}
               yFormat={(v) => (v === 0 ? '0' : `${v}%`)}
-              xLabels={data.moistureLabels}
+              xLabels={data.moistureLabels.map((l) => td(l))}
               series={[
                 { values: data.moisture30d.map(() => 29), color: '#9aa39e', dashed: true, width: 1.2 },
                 { values: data.moisture30d, color: '#1f4a27', fill: true },
@@ -86,7 +90,7 @@ export default function DataPage() {
             />
           </Card>
 
-          <motion.p variants={rise} className="pt-1 text-center text-[11.5px] text-muted">{data.source}</motion.p>
+          <motion.p variants={rise} className="pt-1 text-center text-[11.5px] text-muted">{td(data.source)}</motion.p>
         </motion.div>
       )}
     </motion.div>
