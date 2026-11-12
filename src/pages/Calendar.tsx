@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { AlertTriangle, CloudRain, Cloud, Sun } from 'lucide-react'
 import { Card, Header, Skeleton, rise, stagger } from '../components/ui'
 import { MONTHS, mockPlans } from '../data/mock'
@@ -10,9 +10,14 @@ import { useApp } from '../state/AppState'
 const BAR_COLORS = ['bg-[#d6e8c6]', 'bg-peach', 'bg-sky', 'bg-[#e7ebe8]']
 const weatherIcon = { sun: Sun, cloud: Cloud, rain: CloudRain }
 
-function TaskRow({ task, onToggle }: { task: CalendarTask; onToggle: () => void }) {
+function TaskRow({ task, index, onToggle }: { task: CalendarTask; index: number; onToggle: () => void }) {
   return (
-    <motion.li layout variants={rise} className="border-t border-line first:border-t-0">
+    <motion.li
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.05 + index * 0.07, type: 'spring', stiffness: 260, damping: 26 }}
+      className="border-t border-line first:border-t-0"
+    >
       <button onClick={onToggle} className="flex w-full items-start gap-3 py-3 text-left" aria-pressed={task.done}>
         <motion.span
           animate={{ backgroundColor: task.done ? '#2f6b3a' : '#ffffff', borderColor: task.done ? '#2f6b3a' : '#c9d0cb' }}
@@ -149,17 +154,16 @@ export default function CalendarPage() {
           {tasks.loading || !tasks.data ? (
             <div className="space-y-2 py-2"><Skeleton className="h-10" /><Skeleton className="h-10" /><Skeleton className="h-10" /></div>
           ) : (
-            <motion.ul variants={stagger} initial="hidden" animate="show">
-              <AnimatePresence>
-                {tasks.data.map((t) => (
-                  <TaskRow
-                    key={t.id}
-                    task={{ ...t, title: t.title.replace('{crop}', plan.steps[0].crop) }}
-                    onToggle={() => toggle(t.id)}
-                  />
-                ))}
-              </AnimatePresence>
-            </motion.ul>
+            <ul>
+              {tasks.data.map((t, i) => (
+                <TaskRow
+                  key={t.id}
+                  index={i}
+                  task={{ ...t, title: t.title.replace('{crop}', plan.steps[0].crop) }}
+                  onToggle={() => toggle(t.id)}
+                />
+              ))}
+            </ul>
           )}
         </Card>
 
