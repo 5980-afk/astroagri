@@ -8,6 +8,7 @@ import type { LatLng } from '../data/types'
 import { getPlot, savePlot } from '../lib/api'
 import { centroid, perimeterM, polygonAreaM2 } from '../lib/units'
 import { useAsync } from '../lib/useAsync'
+import { refreshPlot } from '../lib/useSite'
 import { useApp } from '../state/AppState'
 import { useSettings, type MapType } from '../state/Settings'
 
@@ -74,6 +75,7 @@ export default function MapEditorPage() {
     const c = centroid(pts)!
     try {
       await savePlot({ ...plot, polygon: pts, lat: +c[0].toFixed(6), lng: +c[1].toFixed(6), areaRai: +(m2 / 1600).toFixed(2) })
+      refreshPlot()
       showToast(t('map.saved'))
       nav('/')
     } catch {

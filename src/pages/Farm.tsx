@@ -8,6 +8,7 @@ import type { Plot } from '../data/types'
 import { getPlot, savePlot } from '../lib/api'
 import { polygonAreaM2 } from '../lib/units'
 import { useAsync } from '../lib/useAsync'
+import { refreshPlot } from '../lib/useSite'
 import { useApp } from '../state/AppState'
 import { useSettings } from '../state/Settings'
 
@@ -27,6 +28,7 @@ export default function FarmPage() {
     setSaving(true)
     try {
       await savePlot(plot)
+      refreshPlot()
       showToast(t('farm.saved'))
       setTimeout(() => nav('/plans'), 700)
     } catch {

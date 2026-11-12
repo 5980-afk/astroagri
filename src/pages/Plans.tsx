@@ -1,11 +1,13 @@
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion'
 import { ArrowRight, Sparkles, Star } from 'lucide-react'
-import { Fragment, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Header, PrimaryButton, Skeleton, StickyCta, stagger } from '../components/ui'
 import type { PlanCode, RotationPlan } from '../data/types'
 import { getPlans } from '../lib/api'
 import { useAsync } from '../lib/useAsync'
+import { useClimatology, usePlotLocation, useSoil } from '../lib/useSite'
+import { scorePlan } from '../data/crops'
 import { useApp } from '../state/AppState'
 import { useSettings } from '../state/Settings'
 import { MONTHS } from '../data/mock'
@@ -104,10 +106,32 @@ function PlanCard({ plan, selected, top, onSelect }: {
 }
 
 export default function PlansPage() {
-  const { data, loading } = useAsync(getPlans)
+  const { data: rawPlans, loading: plansLoading } = useAsync(getPlans)
   const { activePlan, setActivePlan, showToast } = useApp()
   const { t } = useSettings()
   const [selected, setSelected] = useState<PlanCode>(activePlan)
+  const { plot, at } = usePlotLocation()
+  const soil = useSoil(at)
+  const clim = useClimatology(at)
+  const ready = !plansLoading && !soil.loading && !clim.loading && rawPlans != null && plot != null
+
+  const ranked = useMemo(() => {
+    if (!ready || !rawPlans || !plot) return null
+    const site = {
+      ph: soil.data?.ph ?? null,
+      bucket: soil.data?.bucket ?? null,
+      annualRainMm: clim.data?.annualRainMm ?? null,
+      goals: plot.goals,
+    }
+    const scored = rawPlans.map((p) => {
+      const s = scorePlan(p, site)
+      return { plan: { ...p, matchPct: s.pct }, real: s.basedOnRealData }
+    })
+    return scored.sort((a, b) => b.plan.matchPct - a.plan.matchPct)
+  }, [ready, rawPlans, plot, soil.data, clim.data])
+  const data = ranked?.map((r) => r.plan) ?? null
+  const basedOnReal = ranked?.some((r) => r.real) ?? false
+  const loading = !ranked
   const nav = useNavigate()
 
   const onAdd = () => {
@@ -120,6 +144,11 @@ export default function PlansPage() {
     <motion.div variants={stagger} initial="hidden" animate="show" className="flex flex-1 flex-col">
       <Header title={t('plans.title')} subtitle={t('plans.subtitle')} />
       <div className="flex flex-1 flex-col gap-3 px-4">
+        {basedOnReal && (
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="-mt-2 px-1 text-[11.5px] text-brand-2">
+            {t('plans.realBasis')}
+          </motion.p>
+        )}
         {loading || !data ? (
           <>
             <Skeleton className="h-52" />

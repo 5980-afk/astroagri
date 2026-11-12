@@ -1,15 +1,18 @@
 import { motion } from 'framer-motion'
-import { AlertTriangle, CloudRain, Cloud, Sun } from 'lucide-react'
+import { AlertTriangle, CloudRain, Cloud, CloudSun, Sun } from 'lucide-react'
 import { Card, Header, Skeleton, rise, stagger } from '../components/ui'
 import { MONTHS, mockPlans } from '../data/mock'
 import type { CalendarTask } from '../data/types'
-import { getTasks, getWeather, setTaskDone } from '../lib/api'
+import { getTasks, setTaskDone } from '../lib/api'
+import { usePlotLocation, useWeather } from '../lib/useSite'
 import { useAsync } from '../lib/useAsync'
 import { useApp } from '../state/AppState'
 import { useSettings } from '../state/Settings'
 
 const BAR_COLORS = ['bg-[#d6e8c6]', 'bg-peach', 'bg-sky', 'bg-[#e7ebe8]']
 const weatherIcon = { sun: Sun, cloud: Cloud, rain: CloudRain }
+/** WMO weather code → icon */
+const iconFor = (code: number): keyof typeof weatherIcon => (code <= 1 ? 'sun' : code < 51 ? 'cloud' : 'rain')
 
 function TaskRow({ task, index, onToggle }: { task: CalendarTask; index: number; onToggle: () => void }) {
   return (
@@ -66,7 +69,24 @@ export default function CalendarPage() {
   const range = `${ym.format(new Date(2026, 10, 1))} – ${ym.format(new Date(2027, 9, 1))}`
   const plan = mockPlans.find((p) => p.code === activePlan) ?? mockPlans[0]
   const tasks = useAsync(getTasks)
-  const weather = useAsync(getWeather)
+  const { at } = usePlotLocation()
+  const weather = useWeather(at)
+  const { fmtRain } = useSettings()
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' })
+  const days7 = weather.data?.days ?? null
+  const days5 = days7?.slice(0, 5) ?? null
+
+  const alert = (() => {
+    if (!days7) return null
+    const total = Math.round(days7.reduce((a, d) => a + d.precipMm, 0))
+    const fmt = (mm: number) => `${Math.round(fmtRain(mm).value * 10) / 10}`
+    const heavy = days7.slice(0, 5).find((d) => d.precipMm >= 20)
+    if (heavy) {
+      return { tone: 'warn' as const, title: t('cal.heavyRain', { mm: fmt(heavy.precipMm), day: weekday.format(new Date(heavy.date)) }), body: t('cal.heavyRainBody') }
+    }
+    if (total < 10) return { tone: 'warn' as const, title: t('cal.dry', { mm: fmt(total) }), body: t('cal.dryBody') }
+    return { tone: 'ok' as const, title: t('cal.normal', { mm: fmt(total) }), body: t('cal.normalBody') }
+  })()
 
   const used = plan.steps.reduce((m, s) => Math.max(m, s.start + s.length), 0)
   const rows = [...plan.steps, { crop: 'พักดิน', period: '', start: used, length: 12 - used }]
@@ -83,22 +103,30 @@ export default function CalendarPage() {
     <motion.div variants={stagger} initial="hidden" animate="show" className="pb-6">
       <Header title={t('cal.title')} subtitle={t('cal.subtitle', { c: plan.code, range })} />
       <div className="space-y-3 px-4">
-        <motion.div
-          variants={rise}
-          className="flex gap-2.5 rounded-2xl border border-amber-line bg-amber px-3.5 py-3"
-        >
-          <motion.span
-            animate={{ scale: [1, 1.15, 1] }}
-            transition={{ duration: 1.6, repeat: Infinity }}
-            className="mt-0.5 text-amber-ink"
+        {weather.loading ? (
+          <Skeleton className="h-[62px] rounded-2xl" />
+        ) : alert ? (
+          <motion.div
+            variants={rise}
+            initial="hidden"
+            animate="show"
+            className={`flex gap-2.5 rounded-2xl border px-3.5 py-3 ${
+              alert.tone === 'ok' ? 'border-brand-2/25 bg-brand-tint' : 'border-amber-line bg-amber'
+            }`}
           >
-            <AlertTriangle size={17} />
-          </motion.span>
-          <div>
-            <p className="text-[14px] font-semibold">{td('ฝนตกหนักใน 5 วัน')}</p>
-            <p className="text-[12.5px] text-muted">{td('เหมาะกับการไถกลบพืชตระกูลถั่วทำปุ๋ยพืชสด')}</p>
-          </div>
-        </motion.div>
+            <motion.span
+              animate={{ scale: [1, 1.15, 1] }}
+              transition={{ duration: 1.6, repeat: Infinity }}
+              className={`mt-0.5 ${alert.tone === 'ok' ? 'text-brand-2' : 'text-amber-ink'}`}
+            >
+              {alert.tone === 'ok' ? <CloudSun size={17} /> : <AlertTriangle size={17} />}
+            </motion.span>
+            <div>
+              <p className="text-[14px] font-semibold">{alert.title}</p>
+              <p className="text-[12.5px] text-muted">{alert.body}</p>
+            </div>
+          </motion.div>
+        ) : null}
 
         <Card>
           <h2 className="mb-3 text-[15px] font-semibold">{t('cal.timeline', { a: td(MONTHS[0]), b: td(MONTHS[11]) })}</h2>
@@ -171,35 +199,39 @@ export default function CalendarPage() {
         </Card>
 
         <motion.div variants={rise} className="grid grid-cols-5 gap-1.5">
-          {(weather.data ?? Array.from({ length: 5 }, () => null)).map((d, i) =>
+          {(days5 ?? Array.from({ length: 5 }, () => null)).map((d, i) =>
             d ? (
               <motion.div
-                key={d.day}
+                key={d.date}
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.06 }}
                 whileTap={{ scale: 0.94 }}
-                className={`flex flex-col items-center gap-1.5 rounded-2xl py-3 ${d.rainy ? 'bg-sky text-sky-ink' : 'bg-surface'}`}
+                title={`${d.precipMm} mm`}
+                className={`flex flex-col items-center gap-1 rounded-2xl py-2.5 ${d.precipMm >= 10 ? 'bg-sky text-sky-ink' : 'bg-surface'}`}
               >
-                <span className="text-[11px]">{td(d.day)}</span>
+                <span className="text-[11px]">{weekday.format(new Date(d.date))}</span>
                 {(() => {
-                  const Icon = weatherIcon[d.icon]
+                  const icon = iconFor(d.code)
+                  const Icon = weatherIcon[icon]
                   return (
                     <motion.span
-                      animate={d.icon === 'sun' ? { rotate: 360 } : { y: [0, -2, 0] }}
-                      transition={d.icon === 'sun' ? { duration: 12, repeat: Infinity, ease: 'linear' } : { duration: 2, repeat: Infinity }}
+                      animate={icon === 'sun' ? { rotate: 360 } : { y: [0, -2, 0] }}
+                      transition={icon === 'sun' ? { duration: 12, repeat: Infinity, ease: 'linear' } : { duration: 2, repeat: Infinity }}
                     >
                       <Icon size={17} strokeWidth={1.8} />
                     </motion.span>
                   )
                 })()}
-                <span className="text-[14px] font-bold">{Math.round(fmtTemp(d.temp).value)}°</span>
+                <span className="text-[14px] font-bold">{Math.round(fmtTemp(d.tMax).value)}°</span>
+                <span className="text-[9.5px] opacity-75">{Math.round(fmtRain(d.precipMm).value * 10) / 10} {fmtRain(d.precipMm).unit}</span>
               </motion.div>
             ) : (
-              <Skeleton key={i} className="h-[84px] rounded-2xl" />
+              <Skeleton key={i} className="h-[96px] rounded-2xl" />
             ),
           )}
         </motion.div>
+        <p className="text-center text-[10.5px] text-faint">Open-Meteo forecast (CC BY 4.0)</p>
       </div>
     </motion.div>
   )
