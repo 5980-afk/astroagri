@@ -126,6 +126,7 @@ export async function GET(request) {
     return Response.json({ error: 'bad_location' }, { status: 400 })
   }
   if (!token) return Response.json({ error: 'no_token' }, { status: 503, headers: { 'cache-control': 'no-store' } })
+  if (u.searchParams.get('debug') === '1') return debug(lat, lng, token)
 
   const [gpm, smap] = await Promise.allSettled([gpmSeries(lat, lng, token), smapSeries(lat, lng, token)])
   const body = {
@@ -137,4 +138,25 @@ export async function GET(request) {
     status: ok ? 200 : 502,
     headers: { 'cache-control': ok ? 'public, s-maxage=21600, stale-while-revalidate=86400' : 'no-store' },
   })
+}
+
+// TEMP: raw OPeNDAP responses for one granule each (no secrets returned)
+async function debug(lat, lng, token) {
+  const out = {}
+  const g = (await granules(GPM, 5))[0]
+  const s = (await granules(SMAP, 5))[0]
+  const [row, col] = ease2_9km(lat, lng)
+  const lonI = Math.floor((lng + 180) / 0.1), latI = Math.floor((lat + 90) / 0.1)
+  const tries = {
+    gpm_csv: `${g.opendap}.dap.csv?dap4.ce=${encodeURIComponent(`/precipitation[0][${lonI}][${latI}]`)}`,
+    gpm_dmr: `${g.opendap}.dmr.xml`,
+    smap_csv: `${s.opendap}.dap.csv?dap4.ce=${encodeURIComponent(`/Soil_Moisture_Retrieval_Data_AM/soil_moisture[${row}][${col}]`)}`,
+    smap_dmr: `${s.opendap}.dmr.xml`,
+  }
+  for (const [k, url] of Object.entries(tries)) {
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, redirect: 'manual' })
+    const text = await res.text()
+    out[k] = { status: res.status, location: res.headers.get('location'), body: k.endsWith('dmr') ? text.match(/<(Float32|Int16|Float64)[^>]*name="(precipitation|soil_moisture|soil_moisture_pm)"[\s\S]{0,400}/g)?.slice(0, 3) ?? text.slice(0, 600) : text.slice(0, 800) }
+  }
+  return Response.json(out, { headers: { 'cache-control': 'no-store' } })
 }
