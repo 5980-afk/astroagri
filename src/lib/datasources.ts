@@ -64,7 +64,7 @@ export interface SoilProfile {
   shifted: boolean // true when the exact point was masked and a nearby point was used
 }
 
-const TTL = { weather: 60 * 60e3, power: 6 * 60 * 60e3, power2: 6 * 60 * 60e3, clim: 30 * 864e5, soil: 30 * 864e5, ndvi: 24 * 60 * 60e3 }
+const TTL = { weather: 60 * 60e3, power: 6 * 60 * 60e3, sat: 6 * 60 * 60e3, clim: 30 * 864e5, soil: 30 * 864e5, ndvi: 24 * 60 * 60e3 }
 
 function cacheKey(kind: string, [lat, lng]: LatLng) {
   return `astroagri.${kind}.${lat.toFixed(3)},${lng.toFixed(3)}`
@@ -103,10 +103,12 @@ const iso = (k: string) => `${k.slice(0, 4)}-${k.slice(4, 6)}-${k.slice(6, 8)}`
 
 interface NasaSat { gpm: DayValue[] | null; smap: DayValue[] | null }
 
-/** GPM + SMAP through our Vercel function; resolves null when it isn't configured or fails. */
-async function getNasaSat([lat, lng]: LatLng): Promise<NasaSat | null> {
+/** GPM + SMAP through our Vercel function. Only successful responses are cached; null on failure. */
+async function getNasaSat(at: LatLng): Promise<NasaSat | null> {
   try {
-    return await getJson<NasaSat>(`/api/nasa?lat=${lat.toFixed(2)}&lng=${lng.toFixed(2)}`, 45000)
+    return await cached('sat', at, () =>
+      getJson<NasaSat>(`/api/nasa?lat=${at[0].toFixed(2)}&lng=${at[1].toFixed(2)}`, 45000),
+    )
   } catch {
     return null
   }
@@ -115,7 +117,7 @@ async function getNasaSat([lat, lng]: LatLng): Promise<NasaSat | null> {
 const POROSITY = 0.45
 
 export function getPowerDaily(at: LatLng): Promise<PowerDaily> {
-  return cached('power2', at, async () => {
+  return (async () => {
     const [power, sat] = await Promise.all([getPowerOnly(at), getNasaSat(at)])
     const gpm = sat?.gpm && sat.gpm.length >= 20 ? sat.gpm : null
     const smap = sat?.smap?.length
@@ -127,8 +129,8 @@ export function getPowerDaily(at: LatLng): Promise<PowerDaily> {
       rainSource: gpm ? 'gpm' : 'power',
       smap,
       smapVol: sat?.smap?.length ? sat.smap[sat.smap.length - 1].value : null,
-    }
-  })
+    } satisfies PowerDaily
+  })()
 }
 
 function getPowerOnly(at: LatLng): Promise<PowerDaily> {
