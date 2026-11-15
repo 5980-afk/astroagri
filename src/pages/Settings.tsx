@@ -1,14 +1,11 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowLeft, Check, Database, Download, Globe2, Info, Map as MapIcon, RefreshCw, RotateCcw, Ruler, BellRing } from 'lucide-react'
+import { ArrowLeft, Check, Globe2, Info, Map as MapIcon, RefreshCw, Ruler, BellRing } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { hasGoogleMaps } from '../components/map/types'
 import { rise, stagger } from '../components/ui'
 import { LANG_NAMES, LANGS, type Key } from '../i18n/dict'
-import { getPlot } from '../lib/api'
-import { isSupabaseReady } from '../lib/supabase'
 import { langForCountry } from '../lib/country'
-import { useApp } from '../state/AppState'
 import { useSettings, type MapType, type Settings } from '../state/Settings'
 
 function Section({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
@@ -81,7 +78,6 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
 export default function SettingsPage() {
   const s = useSettings()
   const { t, settings, update } = s
-  const { showToast } = useApp()
   const nav = useNavigate()
   const [detecting, setDetecting] = useState(false)
 
@@ -92,17 +88,6 @@ export default function SettingsPage() {
     setDetecting(true)
     await s.redetect()
     setDetecting(false)
-  }
-
-  const exportData = async () => {
-    const plot = await getPlot()
-    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), plot, settings }, null, 2)], { type: 'application/json' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `astroagri-${plot.name.replace(/\s+/g, '-')}.json`
-    a.click()
-    URL.revokeObjectURL(a.href)
-    showToast(t('set.exported'))
   }
 
   const notifRows: { key: keyof Settings['notify']; label: Key; desc: Key }[] = [
@@ -224,23 +209,6 @@ export default function SettingsPage() {
               />
             </Row>
           ))}
-        </Section>
-
-        <Section icon={<Database size={14} />} title={t('set.data')}>
-          <Row label={t('set.dataSource')} desc={isSupabaseReady ? t('set.connected') : t('set.mock')}>
-            <span className={`size-2.5 shrink-0 rounded-full ${isSupabaseReady ? 'bg-brand-2' : 'bg-amber-ink'}`} />
-          </Row>
-          <button onClick={exportData} className="flex w-full items-center justify-between px-4 py-3 text-left text-[14px]">
-            {t('set.export')}
-            <Download size={16} className="text-muted" />
-          </button>
-          <button
-            onClick={() => { s.reset(); showToast(t('set.resetDone')) }}
-            className="flex w-full items-center justify-between px-4 py-3 text-left text-[14px] text-amber-ink"
-          >
-            {t('set.reset')}
-            <RotateCcw size={16} />
-          </button>
         </Section>
 
         <Section icon={<Info size={14} />} title={t('set.about')}>

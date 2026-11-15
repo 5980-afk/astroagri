@@ -3,6 +3,7 @@ import { ArrowLeft, Crosshair, Loader2, Trash2, Undo2 } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { hasGoogleMaps } from '../components/map/types'
+import { PlaceSearch } from '../components/map/PlaceSearch'
 import { PrimaryButton, Skeleton } from '../components/ui'
 import type { LatLng } from '../data/types'
 import { getPlot, savePlot } from '../lib/api'
@@ -109,7 +110,7 @@ export default function MapEditorPage() {
       <motion.div
         initial={{ y: -20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        className="pointer-events-none relative z-[500] flex items-center gap-2 p-3"
+        className="pointer-events-none relative z-[600] flex items-center gap-2 p-3"
       >
         <motion.button
           whileTap={{ scale: 0.88 }}
@@ -119,9 +120,7 @@ export default function MapEditorPage() {
         >
           <ArrowLeft size={18} />
         </motion.button>
-        <div className="pointer-events-auto flex-1 rounded-full bg-surface/95 px-4 py-2.5 text-[14px] font-semibold shadow-md">
-          {t('map.title')}
-        </div>
+        <PlaceSearch onPick={(at) => setFocus({ at, n: Date.now() })} />
       </motion.div>
 
       {/* layer switch */}

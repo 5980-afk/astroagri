@@ -73,6 +73,8 @@ const th = {
   'cal.done': '{n}/{total} เสร็จแล้ว',
 
   'map.title': 'ขอบเขตแปลง',
+  'map.search': 'ค้นหาสถานที่ หรือพิมพ์พิกัด 7.05, 100.40',
+  'map.searchNone': 'ไม่พบสถานที่นี้ ลองพิมพ์ชื่อตำบล อำเภอ หรือพิกัด',
   'map.hint': 'แตะบนแผนที่เพื่อเพิ่มจุด ลากจุดเพื่อปรับ',
   'map.undo': 'ย้อน',
   'map.clear': 'ล้าง',
@@ -266,6 +268,8 @@ const en: Record<Key, string> = {
   'cal.done': '{n}/{total} done',
 
   'map.title': 'Plot boundary',
+  'map.search': 'Search a place or type 7.05, 100.40',
+  'map.searchNone': 'No place found. Try a district name or coordinates',
   'map.hint': 'Tap the map to add points, drag points to adjust',
   'map.undo': 'Undo',
   'map.clear': 'Clear',
@@ -457,6 +461,8 @@ const vi: Record<Key, string> = {
   'cal.done': 'Xong {n}/{total}',
 
   'map.title': 'Ranh giới thửa ruộng',
+  'map.search': 'Tìm địa điểm hoặc nhập tọa độ 7.05, 100.40',
+  'map.searchNone': 'Không tìm thấy. Thử tên huyện hoặc tọa độ',
   'map.hint': 'Chạm bản đồ để thêm điểm, kéo điểm để chỉnh',
   'map.undo': 'Hoàn tác',
   'map.clear': 'Xóa',
