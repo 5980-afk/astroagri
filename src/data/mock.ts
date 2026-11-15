@@ -2,7 +2,7 @@ import type {
   AppNotification, CalendarTask, PlanCode, Plot, RotationPlan, SatelliteSnapshot, Simulation, WeatherDay,
 } from './types'
 
-/** previous-season crop (single choice); 'ไม่ได้ปลูก' = left fallow */
+/** previous-season crop (multi choice + free text); 'ไม่ได้ปลูก' = left fallow */
 export const CROP_OPTIONS = ['ข้าวโพด', 'มันสำปะหลัง', 'ข้าว', 'อ้อย', 'ถั่วเหลือง', 'ถั่วเขียว', 'ข้าวฟ่าง', 'ไม่ได้ปลูก']
 /** '' = use SoilGrids satellite texture */
 export const SOIL_OPTIONS = ['', 'ดินทราย', 'ดินร่วน', 'ดินเหนียว']
