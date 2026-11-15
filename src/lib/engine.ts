@@ -1,5 +1,5 @@
 /**
- * TerraSequence decision engine.
+ * AstroAgri decision engine.
  *
  * Score = ECOCROP site suitability (pH, texture, annual rain)
  *       + Rule 1 nutrient recovery  (heavy-N previous crop → legume first)

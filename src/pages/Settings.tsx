@@ -99,7 +99,7 @@ export default function SettingsPage() {
     const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), plot, settings }, null, 2)], { type: 'application/json' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = `terrasequence-${plot.name.replace(/\s+/g, '-')}.json`
+    a.download = `astroagri-${plot.name.replace(/\s+/g, '-')}.json`
     a.click()
     URL.revokeObjectURL(a.href)
     showToast(t('set.exported'))
@@ -244,7 +244,7 @@ export default function SettingsPage() {
         </Section>
 
         <Section icon={<Info size={14} />} title={t('set.about')}>
-          <Row label="TerraSequence" desc={t('set.subtitle')}><span className="text-[13px] text-muted">v0.3.0</span></Row>
+          <Row label="AstroAgri" desc={t('set.subtitle')}><span className="text-[13px] text-muted">v0.3.0</span></Row>
           <Row label={t('set.satSources')} desc="NASA MODIS MOD13Q1 · NASA POWER (MERRA-2) · ISRIC SoilGrids · Open-Meteo" />
         </Section>
       </div>

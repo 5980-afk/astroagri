@@ -1,4 +1,4 @@
-# TerraSequence — วางแผนพืชหมุนเวียนจากข้อมูลดาวเทียม NASA
+# AstroAgri — วางแผนพืชหมุนเวียนจากข้อมูลดาวเทียม NASA
 
 Mobile-first web app (React + Vite + Tailwind v4 + Framer Motion) 5 หน้าจอ:
 
