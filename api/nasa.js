@@ -31,22 +31,25 @@ async function granules({ short_name, version }, days) {
     .filter((g) => g.opendap)
 }
 
-/** Read one value from an OPeNDAP granule. Tries DAP4 CSV, then DAP2 ASCII. */
-async function readCell(base, varPath, index, token) {
-  const idx = index.map((i) => `[${i}]`).join('')
-  const urls = [
-    `${base}.dap.csv?dap4.ce=${encodeURIComponent(varPath + idx)}`,
-    `${base}.ascii?${varPath.replace(/^\//, '').replace(/\//g, '_')}${idx}`,
-  ]
-  for (const url of urls) {
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, redirect: 'manual' })
-    if (!res.ok) continue
-    const text = await res.text()
-    // strip index brackets, then take the last number in the body
-    const nums = text.replace(/\[[^\]]*\]/g, ' ').match(/-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?/g)
-    if (nums?.length) return Number(nums[nums.length - 1])
-  }
-  throw new Error(`OPeNDAP read failed: ${base}`)
+/**
+ * Read one cell from an OPeNDAP granule (DAP4 CSV). Hyrax returns an empty value for a
+ * single-element selection, so we ask for two cells along the last axis and keep the right one.
+ * Response looks like: "Dataset: …\n/var[0][0], 2.45, 0.87\n".
+ */
+async function readCell(base, varPath, index, lastSize, token) {
+  const last = index[index.length - 1]
+  const start = last + 1 < lastSize ? last : last - 1
+  const ce = varPath + index.slice(0, -1).map((i) => `[${i}]`).join('') + `[${start}:${start + 1}]`
+  const res = await fetch(`${base}.dap.csv?dap4.ce=${encodeURIComponent(ce)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    redirect: 'manual',
+  })
+  if (!res.ok) throw new Error(`OPeNDAP ${res.status}`)
+  const line = (await res.text()).split('\n').find((l) => l.startsWith('/'))
+  const vals = line?.split(',').slice(1).map((v) => Number(v.trim()))
+  const v = vals?.[last - start]
+  if (v == null || !Number.isFinite(v)) throw new Error('OPeNDAP: no value')
+  return v
 }
 
 /** Run async jobs with limited concurrency, keeping successes only. */
@@ -88,7 +91,7 @@ async function gpmSeries(lat, lng, token) {
   const list = await granules(GPM, 32)
   const lonI = Math.min(3599, Math.floor((lng + 180) / 0.1))
   const latI = Math.min(1799, Math.floor((lat + 90) / 0.1))
-  const vals = await pool(list, 10, (g) => readCell(g.opendap, '/precipitation', [0, lonI, latI], token))
+  const vals = await pool(list, 10, (g) => readCell(g.opendap, '/precipitation', [0, lonI, latI], 1800, token))
   return list
     .map((g, i) => ({ date: g.date, value: vals[i] }))
     .filter((d) => d.value != null && d.value >= 0 && d.value < 2000)
@@ -106,6 +109,7 @@ async function smapSeries(lat, lng, token) {
           g.opendap,
           `/Soil_Moisture_Retrieval_Data_${p}/soil_moisture${p === 'PM' ? '_pm' : ''}`,
           [row, col],
+          3856,
           token,
         ),
       ),
@@ -126,7 +130,6 @@ export async function GET(request) {
     return Response.json({ error: 'bad_location' }, { status: 400 })
   }
   if (!token) return Response.json({ error: 'no_token' }, { status: 503, headers: { 'cache-control': 'no-store' } })
-  if (u.searchParams.get('debug') === '1') return debug(lat, lng, token)
 
   const [gpm, smap] = await Promise.allSettled([gpmSeries(lat, lng, token), smapSeries(lat, lng, token)])
   const body = {
@@ -140,26 +143,3 @@ export async function GET(request) {
   })
 }
 
-// TEMP: raw OPeNDAP responses for one granule each (no secrets returned)
-async function debug(lat, lng, token) {
-  const out = {}
-  const g = (await granules(GPM, 5))[0]
-  const s = (await granules(SMAP, 5))[0]
-  const [row, col] = ease2_9km(lat, lng)
-  const lonI = Math.floor((lng + 180) / 0.1), latI = Math.floor((lat + 90) / 0.1)
-  const r = (i) => `[${i}:${i}]`
-  const r1 = (i) => `[${i}:1:${i}]`
-  const enc = (x) => x.replace(/\[/g, '%5B').replace(/\]/g, '%5D')
-  const tries = {
-    gpm_ascii: `${g.opendap}.ascii?${enc(`precipitation[0][${lonI}][${latI}]`)}`,
-    gpm_csv2x2: `${g.opendap}.dap.csv?dap4.ce=${encodeURIComponent(`/precipitation[0][${lonI}:${lonI + 1}][${latI}:${latI + 1}]`)}`,
-    smap_ascii: `${s.opendap}.ascii?${enc(`Soil_Moisture_Retrieval_Data_AM_soil_moisture[${row}][${col}]`)}`,
-    smap_csv2x2: `${s.opendap}.dap.csv?dap4.ce=${encodeURIComponent(`/Soil_Moisture_Retrieval_Data_AM/soil_moisture[${row}:${row + 1}][${col}:${col + 1}]`)}`,
-  }
-  for (const [k, url] of Object.entries(tries)) {
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, redirect: 'manual' })
-    const text = await res.text()
-    out[k] = { status: res.status, location: res.headers.get('location'), body: false ? text.match(/<(Float32|Int16|Float64)[^>]*name="(precipitation|soil_moisture|soil_moisture_pm)"[\s\S]{0,400}/g)?.slice(0, 3) ?? text.slice(0, 600) : text.slice(0, 800) }
-  }
-  return Response.json(out, { headers: { 'cache-control': 'no-store' } })
-}
