@@ -11,7 +11,7 @@ import { decide, moistureState, type Reason } from '../lib/engine'
 import type { Key } from '../i18n/dict'
 import { useApp } from '../state/AppState'
 import { useSettings } from '../state/Settings'
-import { MONTHS } from '../data/mock'
+import { MONTHS, SOIL_BUCKET } from '../data/mock'
 
 function useReasonText() {
   const { t, td, lang } = useSettings()
@@ -162,7 +162,7 @@ export default function PlansPage() {
       previousCrops: plot.crops,
       goals: plot.goals,
       ph: soil.data?.ph ?? null,
-      bucket: soil.data?.bucket ?? null,
+      bucket: SOIL_BUCKET[plot.soilType] ?? soil.data?.bucket ?? null,
       soilN: soil.data?.nGkg ?? null,
       annualRainMm: clim.data?.annualRainMm ?? null,
       topsoilWetness: wet.length ? wet.reduce((a, d) => a + d.value, 0) / wet.length : null,

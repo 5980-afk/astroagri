@@ -2,8 +2,11 @@ import type {
   AppNotification, CalendarTask, PlanCode, Plot, RotationPlan, SatelliteSnapshot, Simulation, WeatherDay,
 } from './types'
 
-export const CROP_OPTIONS = ['ข้าวโพด', 'มันสำปะหลัง', 'ข้าว', 'อ้อย']
-export const SOIL_OPTIONS = ['ดินร่วน', 'ดินเหนียว', 'ดินทราย']
+/** previous-season crop (single choice); 'ไม่ได้ปลูก' = left fallow */
+export const CROP_OPTIONS = ['ข้าวโพด', 'มันสำปะหลัง', 'ข้าว', 'อ้อย', 'ถั่วเหลือง', 'ถั่วเขียว', 'ข้าวฟ่าง', 'ไม่ได้ปลูก']
+/** '' = use SoilGrids satellite texture */
+export const SOIL_OPTIONS = ['', 'ดินทราย', 'ดินร่วน', 'ดินเหนียว']
+export const SOIL_BUCKET: Record<string, 'light' | 'medium' | 'heavy'> = { 'ดินทราย': 'light', 'ดินร่วน': 'medium', 'ดินเหนียว': 'heavy' }
 export const GOAL_OPTIONS = ['เพิ่มไนโตรเจน', 'ประหยัดน้ำ', 'รายได้เร็ว']
 export const MONTHS = ['พ.ย.', 'ธ.ค.', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.']
 
@@ -15,7 +18,7 @@ export const mockPlot: Plot = {
   lat: 7.05002,
   lng: 100.39999,
   crops: ['ข้าวโพด'],
-  soilType: 'ดินร่วน',
+  soilType: '',
   goals: ['เพิ่มไนโตรเจน', 'ประหยัดน้ำ'],
   polygon: [
     [7.0505, 100.39928],

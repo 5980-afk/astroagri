@@ -4,11 +4,12 @@ import { useNavigate } from 'react-router-dom'
 import { FieldMap } from '../components/FieldMap'
 import { Card, Chip, Header, PrimaryButton, SectionLabel, Skeleton, StickyCta, rise, stagger } from '../components/ui'
 import { CROP_OPTIONS, GOAL_OPTIONS, SOIL_OPTIONS } from '../data/mock'
+import type { Key } from '../i18n/dict'
 import type { Plot } from '../data/types'
 import { getPlot, savePlot } from '../lib/api'
 import { polygonAreaM2 } from '../lib/units'
 import { useAsync } from '../lib/useAsync'
-import { refreshPlot } from '../lib/useSite'
+import { plotLocation, refreshPlot, useSoil } from '../lib/useSite'
 import { useApp } from '../state/AppState'
 import { useSettings } from '../state/Settings'
 
@@ -22,6 +23,8 @@ export default function FarmPage() {
   const nav = useNavigate()
 
   const update = (patch: Partial<Plot>) => setData((p) => (p ? { ...p, ...patch } : p))
+  const soil = useSoil(plot ? plotLocation(plot) : null)
+  const detected = soil.data ? t(`tex.${soil.data.texture}` as Key) : null
 
   const onSave = async () => {
     if (!plot) return
@@ -72,9 +75,10 @@ export default function FarmPage() {
           <>
             <motion.div variants={rise}>
               <SectionLabel>{t('farm.recentCrops')}</SectionLabel>
+              <p className="-mt-1.5 mb-2.5 text-[11.5px] text-faint">{t('farm.recentCropsHint')}</p>
               <div className="flex flex-wrap gap-2">
                 {CROP_OPTIONS.map((c) => (
-                  <Chip key={c} active={plot.crops.includes(c)} onClick={() => update({ crops: toggle(plot.crops, c) })}>
+                  <Chip key={c} active={plot.crops[0] === c} onClick={() => update({ crops: [c] })}>
                     {td(c)}
                   </Chip>
                 ))}
@@ -83,19 +87,25 @@ export default function FarmPage() {
 
             <motion.div variants={rise}>
               <SectionLabel>{t('farm.soilType')}</SectionLabel>
+              <p className="-mt-1.5 mb-2.5 text-[11.5px] text-faint">
+                {detected ? t('farm.soilHint', { texture: detected }) : t('farm.soilHintNone')}
+              </p>
               <div className="flex flex-wrap gap-2">
-                {SOIL_OPTIONS.map((s) => (
-                  <Chip key={s} active={plot.soilType === s} onClick={() => update({ soilType: s })}>{td(s)}</Chip>
+                {SOIL_OPTIONS.filter((s) => s !== '' || detected).map((s) => (
+                  <Chip key={s || 'auto'} active={plot.soilType === s} onClick={() => update({ soilType: s })}>
+                    {s ? td(s) : `${t('farm.soilAuto')} · ${detected}`}
+                  </Chip>
                 ))}
               </div>
             </motion.div>
 
             <motion.div variants={rise}>
               <SectionLabel>{t('farm.nextGoals')}</SectionLabel>
+              <p className="-mt-1.5 mb-2.5 text-[11.5px] text-faint">{t('farm.goalsHint')}</p>
               <div className="flex flex-wrap gap-2">
                 {GOAL_OPTIONS.map((g) => (
                   <Chip key={g} active={plot.goals.includes(g)} onClick={() => update({ goals: toggle(plot.goals, g) })}>
-                    {td(g)}
+                    {t(`goal.${g}` as Key)}
                   </Chip>
                 ))}
               </div>
