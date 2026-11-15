@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowLeft, Check, Globe2, Info, Map as MapIcon, RefreshCw, Ruler, BellRing } from 'lucide-react'
+import { ArrowLeft, BookOpen, Check, ExternalLink, Globe2, Info, Map as MapIcon, RefreshCw, Ruler, BellRing } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { hasGoogleMaps } from '../components/map/types'
@@ -74,6 +74,20 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
     </button>
   )
 }
+
+const SOURCES = [
+  ['NASA GPM IMERG', 'https://gpm.nasa.gov/data/imerg'],
+  ['NASA SMAP', 'https://smap.jpl.nasa.gov'],
+  ['NASA POWER', 'https://power.larc.nasa.gov'],
+  ['NASA MODIS (ORNL DAAC)', 'https://modis.ornl.gov'],
+  ['NASA Earthdata', 'https://earthdata.nasa.gov'],
+  ['Open-Meteo', 'https://open-meteo.com'],
+  ['ISRIC SoilGrids', 'https://soilgrids.org'],
+  ['FAO ECOCROP', 'https://gaez.fao.org/pages/ecocrop'],
+  ['FAO Irrigation & Drainage Paper 56', 'https://www.fao.org/3/x0490e/x0490e00.htm'],
+  ['Esri ArcGIS World Imagery', 'https://server.arcgisonline.com'],
+  ['OpenStreetMap Nominatim', 'https://nominatim.openstreetmap.org'],
+] as const
 
 export default function SettingsPage() {
   const s = useSettings()
@@ -214,6 +228,22 @@ export default function SettingsPage() {
         <Section icon={<Info size={14} />} title={t('set.about')}>
           <Row label="AstroAgri" desc={t('set.subtitle')}><span className="text-[13px] text-muted">v0.3.0</span></Row>
           <Row label={t('set.satSources')} desc="NASA GPM IMERG · NASA SMAP · NASA MODIS MOD13Q1 · NASA POWER (MERRA-2) · ISRIC SoilGrids · Open-Meteo" />
+        </Section>
+
+        <Section icon={<BookOpen size={14} />} title={t('data.sources')}>
+          <ul className="space-y-2 px-4 py-3 text-[12.5px]">
+            {SOURCES.map(([label, href]) => (
+              <li key={href}>
+                <a href={href} target="_blank" rel="noreferrer" className="flex items-start gap-1.5 text-ink hover:text-brand">
+                  <ExternalLink size={12} className="mt-[3px] shrink-0 text-faint" />
+                  <span>
+                    {label}
+                    <span className="block break-all text-[11px] text-faint">{href}</span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
         </Section>
       </div>
     </motion.div>
