@@ -149,12 +149,12 @@ async function debug(lat, lng, token) {
   const lonI = Math.floor((lng + 180) / 0.1), latI = Math.floor((lat + 90) / 0.1)
   const r = (i) => `[${i}:${i}]`
   const r1 = (i) => `[${i}:1:${i}]`
+  const enc = (x) => x.replace(/\[/g, '%5B').replace(/\]/g, '%5D')
   const tries = {
-    gpm_a: `${g.opendap}.dap.csv?dap4.ce=${encodeURIComponent(`/precipitation${r(0)}${r(lonI)}${r(latI)}`)}`,
-    gpm_b: `${g.opendap}.dap.csv?dap4.ce=${encodeURIComponent(`/precipitation${r1(0)}${r1(lonI)}${r1(latI)}`)}`,
-    gpm_c: `${g.opendap}.ascii?precipitation[0][${lonI}][${latI}]`,
-    smap_a: `${s.opendap}.dap.csv?dap4.ce=${encodeURIComponent(`/Soil_Moisture_Retrieval_Data_AM/soil_moisture${r(row)}${r(col)}`)}`,
-    smap_c: `${s.opendap}.ascii?Soil_Moisture_Retrieval_Data_AM_soil_moisture[${row}][${col}]`,
+    gpm_ascii: `${g.opendap}.ascii?${enc(`precipitation[0][${lonI}][${latI}]`)}`,
+    gpm_csv2x2: `${g.opendap}.dap.csv?dap4.ce=${encodeURIComponent(`/precipitation[0][${lonI}:${lonI + 1}][${latI}:${latI + 1}]`)}`,
+    smap_ascii: `${s.opendap}.ascii?${enc(`Soil_Moisture_Retrieval_Data_AM_soil_moisture[${row}][${col}]`)}`,
+    smap_csv2x2: `${s.opendap}.dap.csv?dap4.ce=${encodeURIComponent(`/Soil_Moisture_Retrieval_Data_AM/soil_moisture[${row}:${row + 1}][${col}:${col + 1}]`)}`,
   }
   for (const [k, url] of Object.entries(tries)) {
     const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, redirect: 'manual' })
