@@ -30,7 +30,7 @@ export default function FarmPage() {
       await savePlot(plot)
       refreshPlot()
       showToast(t('farm.saved'))
-      setTimeout(() => nav('/plans'), 700)
+      setTimeout(() => nav('/data'), 700)
     } catch {
       showToast(t('farm.saveFailed'))
     } finally {

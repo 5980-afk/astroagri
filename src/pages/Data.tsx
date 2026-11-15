@@ -4,7 +4,8 @@ import type { ReactNode } from 'react'
 import { CountUp } from '../components/charts/CountUp'
 import { Gauge, MeterBar } from '../components/charts/Gauge'
 import { LineChart } from '../components/charts/LineChart'
-import { Badge, Card, Header, Skeleton, rise, stagger } from '../components/ui'
+import { Badge, Card, Header, PrimaryButton, Skeleton, StickyCta, rise, stagger } from '../components/ui'
+import { useNavigate } from 'react-router-dom'
 import type { Key } from '../i18n/dict'
 import type { DayValue } from '../lib/datasources'
 import { useClimatology, useNdvi, usePlotLocation, usePower, useSoil, useWeather } from '../lib/useSite'
@@ -52,6 +53,7 @@ const lerp = (v: number, a: number, b: number) => Math.max(0, Math.min(100, ((v 
 export default function DataPage() {
   const { t, td, fmtTemp, fmtRain, rain: rainUnit, num } = useSettings()
   const { plot, at } = usePlotLocation()
+  const nav = useNavigate()
   const weather = useWeather(at)
   const power = usePower(at)
   const clim = useClimatology(at)
@@ -70,9 +72,9 @@ export default function DataPage() {
   const s = soil.data
 
   return (
-    <motion.div variants={stagger} initial="hidden" animate="show" className="pb-6">
+    <motion.div variants={stagger} initial="hidden" animate="show" className="flex flex-1 flex-col">
       <Header title={t('data.title')} subtitle={plot ? `${td(plot.name)} · ${td(plot.farmName)}` : '…'} />
-      <motion.div variants={stagger} initial="hidden" animate="show" className="space-y-3 px-4">
+      <motion.div variants={stagger} initial="hidden" animate="show" className="flex flex-1 flex-col gap-3 px-4">
         <div className="grid grid-cols-3 gap-2">
           <Stat
             icon={<CloudRain size={15} className="text-sky-ink" />} bg="bg-sky" loading={weather.loading}
@@ -188,9 +190,9 @@ export default function DataPage() {
           <p className="mb-1 font-semibold text-ink">{t('data.sources')}</p>
           <ul className="space-y-0.5">
             {[
-              ['NASA POWER (GWETTOP, PRECTOTCORR)', 'https://power.larc.nasa.gov'],
+              ['NASA POWER · MERRA-2/GEOS model (GWETTOP, PRECTOTCORR)', 'https://power.larc.nasa.gov'],
               ['ISRIC SoilGrids v2.0', 'https://soilgrids.org'],
-              ['MODIS MOD13Q1 · ORNL DAAC', 'https://modis.ornl.gov'],
+              ['NASA MODIS Terra MOD13Q1 NDVI · ORNL DAAC', 'https://modis.ornl.gov'],
               ['Open-Meteo (CC BY 4.0)', 'https://open-meteo.com'],
             ].map(([label, href]) => (
               <li key={href}>
@@ -201,6 +203,10 @@ export default function DataPage() {
             ))}
           </ul>
         </motion.div>
+
+        <StickyCta>
+          <PrimaryButton onClick={() => nav('/plans')}>{t('data.toPlans')} →</PrimaryButton>
+        </StickyCta>
       </motion.div>
     </motion.div>
   )

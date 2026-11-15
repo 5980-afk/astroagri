@@ -1,21 +1,32 @@
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion'
-import { ArrowRight, Sparkles, Star } from 'lucide-react'
-import { Fragment, useMemo, useState } from 'react'
+import { AlertTriangle, ArrowRight, Check, Sparkles, Star } from 'lucide-react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Header, PrimaryButton, Skeleton, StickyCta, stagger } from '../components/ui'
 import type { PlanCode, RotationPlan } from '../data/types'
 import { getPlans } from '../lib/api'
 import { useAsync } from '../lib/useAsync'
-import { useClimatology, usePlotLocation, useSoil } from '../lib/useSite'
-import { scorePlan } from '../data/crops'
+import { useClimatology, usePlotLocation, usePower, useSoil } from '../lib/useSite'
+import { decide, moistureState, type Reason } from '../lib/engine'
+import type { Key } from '../i18n/dict'
 import { useApp } from '../state/AppState'
 import { useSettings } from '../state/Settings'
 import { MONTHS } from '../data/mock'
 
-function PlanCard({ plan, selected, top, onSelect }: {
-  plan: RotationPlan; selected: boolean; top: boolean; onSelect: () => void
+function useReasonText() {
+  const { t, td, lang } = useSettings()
+  const sep = lang === 'th' ? ' ' : ', '
+  return (r: Reason) => {
+    const crops = (r.crops ?? []).map((c) => td(c))
+    return t(r.key as Key, { ...r.vars, crops: crops.join(sep), a: crops[0] ?? '', b: crops[1] ?? '' })
+  }
+}
+
+function PlanCard({ plan, reasons, selected, top, onSelect }: {
+  plan: RotationPlan; reasons: Reason[]; selected: boolean; top: boolean; onSelect: () => void
 }) {
   const { t, td } = useSettings()
+  const reasonText = useReasonText()
   const period = (st: { start: number; length: number }) =>
     `${td(MONTHS[st.start % 12])}–${td(MONTHS[(st.start + st.length - 1) % 12])}`
   return (
@@ -81,6 +92,12 @@ function PlanCard({ plan, selected, top, onSelect }: {
         <motion.div layout="position">
           <p className="text-[15px] font-bold">{plan.steps.map((s) => td(s.crop)).join(' → ')}</p>
           <p className="mt-1 text-[12px] text-muted">{td(plan.tagline)}</p>
+          {reasons[0] && (
+            <p className={`mt-1.5 flex items-start gap-1 text-[11.5px] ${reasons[0].ok ? 'text-brand-2' : 'text-amber-ink'}`}>
+              {reasons[0].ok ? <Check size={13} className="mt-0.5 shrink-0" /> : <AlertTriangle size={12} className="mt-0.5 shrink-0" />}
+              {reasonText(reasons[0])}
+            </p>
+          )}
         </motion.div>
       )}
 
@@ -97,7 +114,28 @@ function PlanCard({ plan, selected, top, onSelect }: {
             <p className="flex items-center gap-1 text-[12.5px] font-semibold text-lime">
               <Sparkles size={13} /> {t('plans.why')}
             </p>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-white/85">{td(plan.reason)}</p>
+            {reasons.length ? (
+              <ul className="mt-1.5 space-y-1.5">
+                {reasons.map((r, i) => (
+                  <motion.li
+                    key={r.key + i}
+                    initial={{ opacity: 0, x: -6 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: 0.15 + i * 0.08 }}
+                    className="flex items-start gap-1.5 text-[12.5px] leading-snug text-white/90"
+                  >
+                    {r.ok ? (
+                      <Check size={14} className="mt-0.5 shrink-0 text-lime" />
+                    ) : (
+                      <AlertTriangle size={13} className="mt-0.5 shrink-0 text-amber-300" />
+                    )}
+                    {reasonText(r)}
+                  </motion.li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-[12.5px] leading-relaxed text-white/85">{td(plan.reason)}</p>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
@@ -108,30 +146,46 @@ function PlanCard({ plan, selected, top, onSelect }: {
 export default function PlansPage() {
   const { data: rawPlans, loading: plansLoading } = useAsync(getPlans)
   const { activePlan, setActivePlan, showToast } = useApp()
-  const { t } = useSettings()
   const [selected, setSelected] = useState<PlanCode>(activePlan)
+  const { t, td, num } = useSettings()
   const { plot, at } = usePlotLocation()
   const soil = useSoil(at)
   const clim = useClimatology(at)
-  const ready = !plansLoading && !soil.loading && !clim.loading && rawPlans != null && plot != null
+  const power = usePower(at)
+  const ready = !plansLoading && !soil.loading && !clim.loading && !power.loading && rawPlans != null && plot != null
 
-  const ranked = useMemo(() => {
-    if (!ready || !rawPlans || !plot) return null
-    const site = {
+  const inputs = useMemo(() => {
+    if (!plot) return null
+    const wet = power.data?.soilWetness ?? []
+    const rain = power.data?.rain ?? []
+    return {
+      previousCrops: plot.crops,
+      goals: plot.goals,
       ph: soil.data?.ph ?? null,
       bucket: soil.data?.bucket ?? null,
+      soilN: soil.data?.nGkg ?? null,
       annualRainMm: clim.data?.annualRainMm ?? null,
-      goals: plot.goals,
+      topsoilWetness: wet.length ? wet.reduce((a, d) => a + d.value, 0) / wet.length : null,
+      rain30dMm: rain.length ? rain.reduce((a, d) => a + d.value, 0) : null,
     }
-    const scored = rawPlans.map((p) => {
-      const s = scorePlan(p, site)
-      return { plan: { ...p, matchPct: s.pct }, real: s.basedOnRealData }
-    })
-    return scored.sort((a, b) => b.plan.matchPct - a.plan.matchPct)
-  }, [ready, rawPlans, plot, soil.data, clim.data])
-  const data = ranked?.map((r) => r.plan) ?? null
-  const basedOnReal = ranked?.some((r) => r.real) ?? false
+  }, [plot, soil.data, clim.data, power.data])
+
+  const ranked = useMemo(() => {
+    if (!ready || !rawPlans || !inputs) return null
+    return rawPlans.map((p) => decide(p, inputs)).sort((a, b) => b.pct - a.pct)
+  }, [ready, rawPlans, inputs])
   const loading = !ranked
+  const state = inputs ? moistureState(inputs) : null
+
+  // when results first arrive, preselect the top-ranked plan
+  const preselected = useRef(false)
+  useEffect(() => {
+    if (ranked && !preselected.current) {
+      preselected.current = true
+      setSelected(ranked[0].plan.code)
+    }
+  }, [ranked])
+
   const nav = useNavigate()
 
   const onAdd = () => {
@@ -144,12 +198,41 @@ export default function PlansPage() {
     <motion.div variants={stagger} initial="hidden" animate="show" className="flex flex-1 flex-col">
       <Header title={t('plans.title')} subtitle={t('plans.subtitle')} />
       <div className="flex flex-1 flex-col gap-3 px-4">
-        {basedOnReal && (
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="-mt-2 px-1 text-[11.5px] text-brand-2">
-            {t('plans.realBasis')}
-          </motion.p>
+        {inputs && !loading && (
+          <motion.section
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="-mt-1 rounded-[18px] border border-line bg-surface px-3.5 py-3"
+          >
+            <p className="mb-2 text-[12px] font-semibold text-muted">{t('plans.inputs')}</p>
+            <div className="flex flex-wrap gap-1.5 text-[11.5px]">
+              {[
+                { text: `${t('plans.prev')}: ${inputs.previousCrops.length ? inputs.previousCrops.map((c) => td(c)).join(', ') : t('plans.none')}`, warn: false },
+                inputs.topsoilWetness != null && state
+                  ? { text: `${t(`plans.state.${state}` as Key)} · ${Math.round(inputs.topsoilWetness)}%`, warn: state !== 'ok' }
+                  : null,
+                inputs.rain30dMm != null ? { text: `${t('plans.rain30')} ${num(Math.round(inputs.rain30dMm))} mm`, warn: false } : null,
+                inputs.ph != null ? { text: `pH ${num(inputs.ph, 1)}`, warn: false } : null,
+                inputs.soilN != null ? { text: `N ${num(inputs.soilN, 2)} g/kg`, warn: false } : null,
+                inputs.annualRainMm != null ? { text: `${num(inputs.annualRainMm)} mm/yr`, warn: false } : null,
+              ]
+                .filter((c): c is { text: string; warn: boolean } => c !== null)
+                .map((c, i) => (
+                  <motion.span
+                    key={i}
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: i * 0.05 }}
+                    className={`rounded-full px-2.5 py-1 ${c.warn ? 'bg-amber text-amber-ink' : 'bg-bg'}`}
+                  >
+                    {c.text}
+                  </motion.span>
+                ))}
+            </div>
+            <p className="mt-2 text-[10.5px] text-faint">NASA POWER · ISRIC SoilGrids · FAO ECOCROP</p>
+          </motion.section>
         )}
-        {loading || !data ? (
+        {loading || !ranked ? (
           <>
             <Skeleton className="h-52" />
             <Skeleton className="h-24" />
@@ -157,8 +240,15 @@ export default function PlansPage() {
           </>
         ) : (
           <LayoutGroup>
-            {data.map((p, i) => (
-              <PlanCard key={p.code} plan={p} top={i === 0} selected={p.code === selected} onSelect={() => setSelected(p.code)} />
+            {ranked.map((d, i) => (
+              <PlanCard
+                key={d.plan.code}
+                plan={d.plan}
+                reasons={d.reasons}
+                top={i === 0}
+                selected={d.plan.code === selected}
+                onSelect={() => setSelected(d.plan.code)}
+              />
             ))}
           </LayoutGroup>
         )}
