@@ -213,7 +213,7 @@ export default function SettingsPage() {
 
         <Section icon={<Info size={14} />} title={t('set.about')}>
           <Row label="AstroAgri" desc={t('set.subtitle')}><span className="text-[13px] text-muted">v0.3.0</span></Row>
-          <Row label={t('set.satSources')} desc="NASA MODIS MOD13Q1 · NASA POWER (MERRA-2) · ISRIC SoilGrids · Open-Meteo" />
+          <Row label={t('set.satSources')} desc="NASA GPM IMERG · NASA SMAP · NASA MODIS MOD13Q1 · NASA POWER (MERRA-2) · ISRIC SoilGrids · Open-Meteo" />
         </Section>
       </div>
     </motion.div>

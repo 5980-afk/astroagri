@@ -1,6 +1,7 @@
 /**
  * Real, keyless, CORS-enabled data sources (all called straight from the browser):
- *  - NASA POWER daily point  → soil wetness (GWETTOP) + rain, 30-day history
+ *  - NASA GPM IMERG + SMAP   → satellite rain + soil moisture via /api/nasa (Earthdata token on the server)
+ *  - NASA POWER daily point  → soil wetness (GWETTOP) + rain, 30-day history (fallback when GPM/SMAP unavailable)
  *  - NASA POWER climatology  → long-term monthly / annual rainfall
  *  - Open-Meteo forecast     → 7-day weather + soil surface temperature
  *  - ISRIC SoilGrids v2.0    → pH, organic carbon, total N, CEC, sand/silt/clay
@@ -27,7 +28,18 @@ export interface Weather {
 
 export interface PowerDaily {
   soilWetness: DayValue[] // 0-100 % saturation (GWETTOP × 100)
-  rain: DayValue[] // mm/day
+  rain: DayValue[] // mm/day — GPM IMERG when available, else POWER PRECTOTCORR
+  rainSource?: 'gpm' | 'power'
+  /** SMAP L3 surface soil moisture, converted to 0-100 % saturation (porosity ≈ 0.45) */
+  smap?: DayValue[] | null
+  /** latest SMAP volumetric water content, m³/m³ */
+  smapVol?: number | null
+}
+
+/** Soil-saturation % used by the app: SMAP when it has ≥3 recent passes, else POWER GWETTOP. */
+export function topsoilSeries(p: PowerDaily | null | undefined): { values: DayValue[]; source: 'smap' | 'power' } {
+  if (p?.smap && p.smap.length >= 3) return { values: p.smap, source: 'smap' }
+  return { values: p?.soilWetness ?? [], source: 'power' }
 }
 
 export interface Climatology {
@@ -52,7 +64,7 @@ export interface SoilProfile {
   shifted: boolean // true when the exact point was masked and a nearby point was used
 }
 
-const TTL = { weather: 60 * 60e3, power: 6 * 60 * 60e3, clim: 30 * 864e5, soil: 30 * 864e5, ndvi: 24 * 60 * 60e3 }
+const TTL = { weather: 60 * 60e3, power: 6 * 60 * 60e3, power2: 6 * 60 * 60e3, clim: 30 * 864e5, soil: 30 * 864e5, ndvi: 24 * 60 * 60e3 }
 
 function cacheKey(kind: string, [lat, lng]: LatLng) {
   return `astroagri.${kind}.${lat.toFixed(3)},${lng.toFixed(3)}`
@@ -89,7 +101,37 @@ const iso = (k: string) => `${k.slice(0, 4)}-${k.slice(4, 6)}-${k.slice(6, 8)}`
 
 /* ---------------- NASA POWER ---------------- */
 
+interface NasaSat { gpm: DayValue[] | null; smap: DayValue[] | null }
+
+/** GPM + SMAP through our Vercel function; resolves null when it isn't configured or fails. */
+async function getNasaSat([lat, lng]: LatLng): Promise<NasaSat | null> {
+  try {
+    return await getJson<NasaSat>(`/api/nasa?lat=${lat.toFixed(2)}&lng=${lng.toFixed(2)}`, 45000)
+  } catch {
+    return null
+  }
+}
+
+const POROSITY = 0.45
+
 export function getPowerDaily(at: LatLng): Promise<PowerDaily> {
+  return cached('power2', at, async () => {
+    const [power, sat] = await Promise.all([getPowerOnly(at), getNasaSat(at)])
+    const gpm = sat?.gpm && sat.gpm.length >= 20 ? sat.gpm : null
+    const smap = sat?.smap?.length
+      ? sat.smap.map((d) => ({ date: d.date, value: +Math.min(100, (d.value / POROSITY) * 100).toFixed(1) }))
+      : null
+    return {
+      soilWetness: power.soilWetness,
+      rain: gpm ?? power.rain,
+      rainSource: gpm ? 'gpm' : 'power',
+      smap,
+      smapVol: sat?.smap?.length ? sat.smap[sat.smap.length - 1].value : null,
+    }
+  })
+}
+
+function getPowerOnly(at: LatLng): Promise<PowerDaily> {
   return cached('power', at, async () => {
     const end = new Date()
     const start = new Date(end.getTime() - 40 * 864e5)

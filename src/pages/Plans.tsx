@@ -8,6 +8,7 @@ import { getPlans } from '../lib/api'
 import { useAsync } from '../lib/useAsync'
 import { useClimatology, usePlotLocation, usePower, useSoil } from '../lib/useSite'
 import { decide, moistureState, type Reason } from '../lib/engine'
+import { topsoilSeries } from '../lib/datasources'
 import type { Key } from '../i18n/dict'
 import { useApp } from '../state/AppState'
 import { useSettings } from '../state/Settings'
@@ -156,7 +157,7 @@ export default function PlansPage() {
 
   const inputs = useMemo(() => {
     if (!plot) return null
-    const wet = power.data?.soilWetness ?? []
+    const wet = topsoilSeries(power.data).values
     const rain = power.data?.rain ?? []
     return {
       previousCrops: plot.crops,
@@ -229,7 +230,15 @@ export default function PlansPage() {
                   </motion.span>
                 ))}
             </div>
-            <p className="mt-2 text-[10.5px] text-faint">NASA POWER · ISRIC SoilGrids · FAO ECOCROP</p>
+            <p className="mt-2 text-[10.5px] text-faint">
+              {[
+                power.data?.rainSource === 'gpm' ? 'NASA GPM IMERG' : null,
+                topsoilSeries(power.data).source === 'smap' ? 'NASA SMAP' : null,
+                'NASA POWER',
+                'ISRIC SoilGrids',
+                'FAO ECOCROP',
+              ].filter(Boolean).join(' · ')}
+            </p>
           </motion.section>
         )}
         {loading || !ranked ? (

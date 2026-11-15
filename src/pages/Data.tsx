@@ -7,7 +7,7 @@ import { LineChart } from '../components/charts/LineChart'
 import { Badge, Card, Header, PrimaryButton, Skeleton, StickyCta, rise, stagger } from '../components/ui'
 import { useNavigate } from 'react-router-dom'
 import type { Key } from '../i18n/dict'
-import type { DayValue } from '../lib/datasources'
+import { topsoilSeries, type DayValue } from '../lib/datasources'
 import { useClimatology, useNdvi, usePlotLocation, usePower, useSoil, useWeather } from '../lib/useSite'
 import { useSettings } from '../state/Settings'
 
@@ -62,7 +62,9 @@ export default function DataPage() {
 
   const rain7 = weather.data ? fmtRain(weather.data.days.reduce((a, d) => a + d.precipMm, 0)) : null
   const surface = weather.data?.surfaceTempC != null ? fmtTemp(weather.data.surfaceTempC) : null
-  const wet = power.data?.soilWetness ?? []
+  const top = topsoilSeries(power.data)
+  const wet = top.values
+  const rain30 = power.data?.rain ?? []
   const wetLatest = wet.length ? wet[wet.length - 1].value : null
   const wetLabels = useEdgeLabels(wet)
   const nd = ndvi.data ?? []
@@ -131,6 +133,7 @@ export default function DataPage() {
         <Card>
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-[15px] font-semibold">{t('data.moistureNasa')}</h2>
+            <span className="ml-auto mr-1.5"><Badge>{top.source === 'smap' ? 'SMAP' : 'POWER'}</Badge></span>
             {wet.length > 0 && (
               <Badge tone="blue">{t('data.avg', { v: Math.round(wet.reduce((a, b) => a + b.value, 0) / wet.length) })}</Badge>
             )}
@@ -150,8 +153,21 @@ export default function DataPage() {
               series={[{ values: wet.map((d) => d.value), color: '#1f4a27', fill: true }]}
             />
           )}
-          {clim.data && (
+          {top.source === 'smap' && power.data?.smapVol != null && (
             <p className="mt-2 text-[11.5px] text-muted">
+              {t('data.smapNote', { v: num(power.data.smapVol, 2), n: wet.length })}
+            </p>
+          )}
+          {rain30.length > 0 && (
+            <p className="mt-1 text-[11.5px] text-muted">
+              {t('data.rain30', {
+                v: `${num(fmtRain(rain30.reduce((a, d) => a + d.value, 0)).value)} ${fmtRain(0).unit}`,
+                src: power.data?.rainSource === 'gpm' ? 'NASA GPM IMERG' : 'NASA POWER',
+              })}
+            </p>
+          )}
+          {clim.data && (
+            <p className="mt-1 text-[11.5px] text-muted">
               {t('data.annualRain', { v: `${num(fmtRain(clim.data.annualRainMm).value)} ${fmtRain(clim.data.annualRainMm).unit}` })}
             </p>
           )}
@@ -190,6 +206,8 @@ export default function DataPage() {
           <p className="mb-1 font-semibold text-ink">{t('data.sources')}</p>
           <ul className="space-y-0.5">
             {[
+              ...(power.data?.rainSource === 'gpm' ? [['NASA GPM IMERG Late Daily (0.1°)', 'https://gpm.nasa.gov/data/imerg']] : []),
+              ...(top.source === 'smap' ? [['NASA SMAP L3 Enhanced (SPL3SMP_E, 9 km)', 'https://smap.jpl.nasa.gov']] : []),
               ['NASA POWER · MERRA-2/GEOS model (GWETTOP, PRECTOTCORR)', 'https://power.larc.nasa.gov'],
               ['ISRIC SoilGrids v2.0', 'https://soilgrids.org'],
               ['NASA MODIS Terra MOD13Q1 NDVI · ORNL DAAC', 'https://modis.ornl.gov'],
