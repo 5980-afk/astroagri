@@ -39,7 +39,7 @@ export function useSource<T>(name: string, load: (at: LatLng) => Promise<T>, at:
     if (!p) {
       p = load(at)
       inflight.set(key, p)
-      p.finally(() => inflight.delete(key))
+      p.finally(() => inflight.delete(key)).catch(() => { /* handled below */ })
     }
     p.then(
       (data) => alive && setState({ data, loading: false, error: false }),
